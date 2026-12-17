@@ -1,0 +1,13 @@
+# Same static, non-PIE settings Kyanite uses for its own components
+# (known to work under PRoot). See SECURITY.md for the trade-off.
+
+[target.x86_64-unknown-linux-musl]
+rustflags = ["-C", "relocation-model=static", "-C", "link-arg=-no-pie"]
+
+[target.aarch64-unknown-linux-musl]
+linker = "aarch64-linux-gnu-gcc"
+rustflags = ["-C", "relocation-model=static", "-C", "link-arg=-no-pie"]
+
+[target.armv7-unknown-linux-musleabihf]
+linker = "arm-linux-gnueabihf-gcc"
+rustflags = ["-C", "relocation-model=static", "-C", "link-arg=-no-pie"]

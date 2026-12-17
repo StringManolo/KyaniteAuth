@@ -1,0 +1,129 @@
+name: Release
+
+# Builds static musl binaries for every Kyanite architecture and publishes them, together
+# with a signed checksum, as GitHub release assets. Kyanite's rootfs workflows download
+# them from here.
+#
+# Release: bump `version` in Cargo.toml, commit, then push a tag `vX.Y.Z` that matches it.
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.rust_target }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - rust_target: x86_64-unknown-linux-musl
+          - rust_target: aarch64-unknown-linux-musl
+          - rust_target: armv7-unknown-linux-musleabihf
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the tag matches Cargo.toml
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG_NAME#v}"
+          CARGO_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)"
+          [ "$VERSION" = "$CARGO_VERSION" ] || { echo "::error::tag $TAG_NAME does not match Cargo.toml version $CARGO_VERSION"; exit 1; }
+          test -f Cargo.lock || { echo "::error::Cargo.lock is missing. Run 'cargo generate-lockfile' and commit it."; exit 1; }
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools gcc-aarch64-linux-gnu gcc-arm-linux-gnueabihf binutils openssl
+
+      - name: Run the tests (native target only)
+        if: matrix.rust_target == 'x86_64-unknown-linux-musl'
+        run: cargo test --locked --target ${{ matrix.rust_target }}
+
+      - name: Build
+        run: cargo build --release --locked --target ${{ matrix.rust_target }}
+
+      - name: Verify the binaries are static
+        run: |
+          set -euo pipefail
+          for b in su login; do
+            f="target/${{ matrix.rust_target }}/release/$b"
+            test -x "$f"
+            if readelf -d "$f" 2>/dev/null | grep -q NEEDED; then
+              echo "::error::$b is dynamically linked"; exit 1
+            fi
+          done
+
+      - name: Package
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          T="${{ matrix.rust_target }}"
+          VERSION="${TAG_NAME#v}"
+          BIN="target/$T/release"
+          STAGE="$RUNNER_TEMP/stage"
+          ARCHIVE="kyanite-auth-${VERSION}-${T}.tar.gz"
+
+          {
+            printf '4755 %s usr/bin/su\n'    "$(sha256sum "$BIN/su"    | cut -d' ' -f1)"
+            printf '0755 %s usr/bin/login\n' "$(sha256sum "$BIN/login" | cut -d' ' -f1)"
+          } > MANIFEST
+
+          sudo rm -rf "$STAGE"
+          sudo install -d -m 0755 -o root -g root "$STAGE/usr/bin" "$STAGE/usr/share/doc/kyanite-auth"
+          # su is the only setuid binary. login runs as root from init and is NOT setuid.
+          sudo install -m 4755 -o root -g root "$BIN/su"    "$STAGE/usr/bin/su"
+          sudo install -m 0755 -o root -g root "$BIN/login" "$STAGE/usr/bin/login"
+          sudo install -m 0644 -o root -g root LICENSE README.md SECURITY.md MANIFEST "$STAGE/usr/share/doc/kyanite-auth/"
+
+          sudo tar --numeric-owner --owner=0 --group=0 --sort=name -czf "$ARCHIVE" -C "$STAGE" .
+          sudo chown "$(id -u):$(id -g)" "$ARCHIVE"
+          sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
+          tar -tvzf "$ARCHIVE"
+
+      # One-time setup: generate an ed25519 key and store it as the secret
+      # KYANITE_SIGNING_KEY (the same one Kyanite's rootfs workflow uses works fine).
+      - name: Sign the checksum (ed25519)
+        env:
+          KYANITE_SIGNING_KEY: ${{ secrets.KYANITE_SIGNING_KEY }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG_NAME#v}"
+          HASH_NAME="kyanite-auth-${VERSION}-${{ matrix.rust_target }}.tar.gz.sha256"
+          [ -n "${KYANITE_SIGNING_KEY:-}" ] || { echo "::error::secret KYANITE_SIGNING_KEY is not set"; exit 1; }
+          umask 077
+          printf '%s\n' "$KYANITE_SIGNING_KEY" > "$RUNNER_TEMP/release-key.pem"
+          openssl pkeyutl -sign -inkey "$RUNNER_TEMP/release-key.pem" -rawin -in "$HASH_NAME" -out "${HASH_NAME}.sig"
+          # Self-test: the signature must verify with the key's own public half.
+          openssl pkey -in "$RUNNER_TEMP/release-key.pem" -pubout -out "$RUNNER_TEMP/pub.pem"
+          openssl pkeyutl -verify -pubin -inkey "$RUNNER_TEMP/pub.pem" -rawin -in "$HASH_NAME" -sigfile "${HASH_NAME}.sig"
+          rm -f "$RUNNER_TEMP/release-key.pem"
+          ls -l "${HASH_NAME}.sig"
+
+      - name: Publish release assets
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          files: |
+            kyanite-auth-*-${{ matrix.rust_target }}.tar.gz
+            kyanite-auth-*-${{ matrix.rust_target }}.tar.gz.sha256
+            kyanite-auth-*-${{ matrix.rust_target }}.tar.gz.sha256.sig
+          fail_on_unmatched_files: true

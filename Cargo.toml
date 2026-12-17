@@ -1,0 +1,35 @@
+[package]
+name = "kyanite-auth"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+license = "MIT"
+description = "Minimal login, su and sudo for Kyanite (no PAM, libc as the only dependency)"
+publish = false
+
+[lib]
+name = "kyauth"
+path = "src/lib.rs"
+
+[[bin]]
+name = "su"
+path = "src/bin/su.rs"
+
+[[bin]]
+name = "login"
+path = "src/bin/login.rs"
+
+[dependencies]
+libc = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+# A setuid program must never unwind through unknown state.
+panic = "abort"
+strip = true
+overflow-checks = true
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
