@@ -89,7 +89,10 @@ fn crypt_raw(password: &[u8], setting: &str) -> Option<Vec<u8>> {
     key.extend_from_slice(password);
     key.push(0);
     // SAFETY: both pointers are valid NUL-terminated strings for the duration of the call.
-    // The process is single-threaded, so crypt's static result buffer is not shared.
+    // crypt(3) returns a pointer into a process-wide static buffer. Production binaries
+    // (su, login) are single-threaded, so nothing can overwrite it between crypt()
+    // returning and the copy below. The test harness is NOT single-threaded by default;
+    // see CRYPT_LOCK in the test module.
     let p = unsafe { crypt(key.as_ptr() as *const c_char, salt.as_ptr()) };
     sys::wipe(&mut key);
     if p.is_null() {
@@ -201,6 +204,12 @@ pub fn failure_delay() {
 mod tests {
     use super::*;
 
+    // crypt(3) devuelve un puntero a un buffer estatico de proceso. Los
+    // binarios de produccion son monohilo, pero el harness de tests corre
+    // en un thread pool. Serializa todo test que llegue a crypt_raw().
+    use std::sync::Mutex;
+    static CRYPT_LOCK: Mutex<()> = Mutex::new(());
+
     fn sp(lastchg: i64, max: i64, inact: i64, expire: i64) -> Shadow {
         Shadow {
             name: "u".into(),
@@ -230,6 +239,7 @@ mod tests {
 
     #[test]
     fn sha512_reference_vector() {
+        let _g = CRYPT_LOCK.lock().unwrap();
         // Test vector from Ulrich Drepper's SHA-crypt specification.
         let out = crypt_raw(b"Hello world!", "$6$saltstring").expect("crypt failed");
         assert_eq!(
@@ -240,6 +250,7 @@ mod tests {
 
     #[test]
     fn verify_roundtrip() {
+        let _g = CRYPT_LOCK.lock().unwrap();
         let hash = String::from_utf8(crypt_raw(b"correct horse", "$6$somesalt").unwrap()).unwrap();
         assert!(verify_hash(b"correct horse", &hash));
         assert!(!verify_hash(b"correct horsf", &hash));
@@ -257,6 +268,7 @@ mod tests {
 
     #[test]
     fn password_with_nul_never_matches() {
+        let _g = CRYPT_LOCK.lock().unwrap();
         let hash = String::from_utf8(crypt_raw(b"abc", "$6$somesalt").unwrap()).unwrap();
         assert!(!verify_hash(b"abc\0def", &hash));
     }
