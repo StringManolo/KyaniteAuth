@@ -234,7 +234,7 @@ mod tests {
         let out = crypt_raw(b"Hello world!", "$6$saltstring").expect("crypt failed");
         assert_eq!(
             out,
-            b"$6$saltstring$svn8UoSVapNtMuq1ukKS4tPQd8iKwSMHWjl/O817G3uBnIFnjnQJuesI68u4OTLiBFdcbYEdFCoEOfaS35inz1".to_vec()
+            b"$6$saltstring$svn8UoSVapNtMuq1ukKS4tPQd8iKwSMHWjl/O817G3uBnIFNjnQJuesI68u4OTLiBFdcbYEdFCoEOfaS35inz1".to_vec()
         );
     }
 
