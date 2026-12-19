@@ -1,6 +1,6 @@
 [package]
 name = "kyanite-auth"
-version = "0.1.0"
+version = "0.3.0"
 edition = "2021"
 rust-version = "1.75"
 license = "MIT"
@@ -18,6 +18,26 @@ path = "src/bin/su.rs"
 [[bin]]
 name = "login"
 path = "src/bin/login.rs"
+
+[[bin]]
+name = "sudo"
+path = "src/bin/sudo.rs"
+
+[[bin]]
+name = "visudo"
+path = "src/bin/visudo.rs"
+
+[[bin]]
+name = "passwd"
+path = "src/bin/passwd.rs"
+
+[[bin]]
+name = "kyanite-account"
+path = "src/bin/account.rs"
+
+[[bin]]
+name = "kyanite-firstrun"
+path = "src/bin/firstrun.rs"
 
 [dependencies]
 libc = "0.2"

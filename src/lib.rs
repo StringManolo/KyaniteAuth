@@ -8,14 +8,20 @@
 
 #![deny(unsafe_op_in_unsafe_fn)]
 
+pub mod accargs;
+pub mod accounts;
 pub mod auth;
+pub mod cmdpath;
 pub mod creds;
 pub mod db;
 pub mod env;
 pub mod log;
+pub mod sudoargs;
+pub mod sudoers;
 pub mod suargs;
 pub mod sys;
 pub mod term;
+pub mod timestamp;
 
 use std::io::Write;
 
@@ -34,4 +40,11 @@ pub fn say(msg: &str) {
     let mut e = std::io::stderr();
     let _ = e.write_all(msg.as_bytes());
     let _ = e.write_all(b"\n");
+}
+
+/// Print one line to stdout, ignoring write errors (a closed pipe must not abort).
+pub fn out(msg: &str) {
+    let mut o = std::io::stdout();
+    let _ = o.write_all(msg.as_bytes());
+    let _ = o.write_all(b"\n");
 }

@@ -39,11 +39,19 @@ pub fn drop_privileges(uid: u32, gid: u32, groups: &[u32]) -> io::Result<()> {
     }
     if uid != 0 {
         // SAFETY: plain syscalls; success here would mean the drop was reversible.
-        if unsafe { libc::setuid(0) } == 0 {
-            return Err(io::Error::other("privilege drop is reversible"));
-        }
-        if gid != 0 && unsafe { libc::setgid(0) } == 0 {
-            return Err(io::Error::other("group drop is reversible"));
+        let regained_uid = unsafe { libc::setuid(0) } == 0;
+        let regained_gid = gid != 0 && unsafe { libc::setgid(0) } == 0;
+        if regained_uid || regained_gid {
+            if !crate::sys::traced() {
+                return Err(io::Error::other("privilege drop is reversible"));
+            }
+            // Under PRoot's stock fake root the emulated ids can always be changed back.
+            // Users are not a security boundary there, so go on, but make sure the
+            // identity we hand over is the requested one.
+            // SAFETY: plain syscalls with integer arguments.
+            if unsafe { libc::setresgid(gid, gid, gid) } != 0 || unsafe { libc::setresuid(uid, uid, uid) } != 0 {
+                return Err(os_err("re-dropping privileges"));
+            }
         }
     }
     Ok(())
@@ -52,4 +60,14 @@ pub fn drop_privileges(uid: u32, gid: u32, groups: &[u32]) -> io::Result<()> {
 pub fn set_umask(mask: u32) {
     // SAFETY: umask cannot fail.
     unsafe { libc::umask(mask as libc::mode_t) };
+}
+
+/// Make sure the umask blocks at least the bits in `at_least` (the caller's own stricter
+/// bits are kept).
+pub fn tighten_umask(at_least: u32) {
+    // SAFETY: umask cannot fail; the second call restores the combined value.
+    unsafe {
+        let old = libc::umask(at_least as libc::mode_t);
+        libc::umask(old | at_least as libc::mode_t);
+    }
 }

@@ -168,6 +168,19 @@ pub fn harden_process() {
     reset_signals();
 }
 
+/// True when this process is being traced (PRoot, strace, a debugger). Under PRoot the
+/// credentials are emulated, which changes what can be verified about them.
+pub fn traced() -> bool {
+    match std::fs::read_to_string("/proc/self/status") {
+        Ok(t) => t
+            .lines()
+            .find_map(|l| l.strip_prefix("TracerPid:"))
+            .map(|v| v.trim() != "0")
+            .unwrap_or(false),
+        Err(_) => false,
+    }
+}
+
 /// Days since the Unix epoch (the unit used by `/etc/shadow`).
 pub fn today_days() -> i64 {
     let secs = SystemTime::now()

@@ -243,6 +243,19 @@ impl Db {
         Ok(out)
     }
 
+    /// Names of every group the user belongs to (primary group included).
+    pub fn group_names_for(&self, user: &User) -> io::Result<Vec<String>> {
+        let text = self.read_file(&self.group, Kind::Public)?;
+        let mut out: Vec<String> = Vec::new();
+        for g in parse_group(&text) {
+            let member = g.gid == user.gid || g.members.iter().any(|m| m == &user.name);
+            if member && !out.contains(&g.name) {
+                out.push(g.name);
+            }
+        }
+        Ok(out)
+    }
+
     /// Is `shell` listed in /etc/shells? Falls back to a built-in list if the file is
     /// missing or unreadable.
     pub fn shell_allowed(&self, shell: &str) -> bool {
@@ -330,6 +343,7 @@ mod tests {
         assert!(db.user_by_name("nobody-here").unwrap().is_none());
         assert_eq!(db.user_by_uid(0).unwrap().unwrap().name, "root");
         assert_eq!(db.groups_for(&a).unwrap(), vec![1000, 10]);
+        assert_eq!(db.group_names_for(&a).unwrap(), vec!["alice", "wheel"]);
         assert!(db.shadow_for("alice").unwrap().is_some());
         assert!(db.shell_allowed("/bin/brush"));
         assert!(!db.shell_allowed("/bin/nologin"));

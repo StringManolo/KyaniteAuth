@@ -223,3 +223,14 @@ pub fn read_line(prompt: &str, timeout_secs: u32, max: usize) -> io::Result<Stri
         .map(|s| s.trim().to_string())
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "input is not valid UTF-8"))
 }
+
+/// A short, user-facing description of a failed password/line read.
+pub fn describe(e: &io::Error) -> String {
+    match e.kind() {
+        io::ErrorKind::TimedOut => "timed out waiting for input".to_string(),
+        io::ErrorKind::Interrupted => "interrupted".to_string(),
+        io::ErrorKind::UnexpectedEof => "no input".to_string(),
+        io::ErrorKind::InvalidData => "input too long or invalid".to_string(),
+        _ => format!("a terminal is required to read the password ({e})"),
+    }
+}

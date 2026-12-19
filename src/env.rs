@@ -127,6 +127,17 @@ pub fn su_env(caller: &EnvVars, user: &User, shell: &str) -> EnvVars {
     vars
 }
 
+/// `sudo`: a clean environment (like `login_env`) with a fixed PATH and the SUDO_* variables.
+pub fn sudo_env(caller: &EnvVars, user: &User, shell: &str, path: &str, extra: &[(&str, String)]) -> EnvVars {
+    let mut vars = keep_basics(caller);
+    set_identity(&mut vars, user, shell);
+    set(&mut vars, "PATH", path);
+    for (k, v) in extra {
+        set(&mut vars, k, v);
+    }
+    vars
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -196,6 +207,16 @@ mod tests {
         assert!(get(&e, "LD_LIBRARY_PATH").is_none());
         assert!(get(&e, "BASH_FUNC_foo%%").is_none());
         assert_eq!(get(&e, "HOME").as_deref(), Some("/home/alice"));
+    }
+
+    #[test]
+    fn sudo_env_has_fixed_path_and_sudo_vars() {
+        let caller = ev(&[("PATH", "/tmp/evil"), ("TERM", "xterm"), ("EDITOR", "vi")]);
+        let e = sudo_env(&caller, &alice(), "/bin/brush", "/usr/bin:/bin", &[("SUDO_USER", "bob".to_string())]);
+        assert_eq!(get(&e, "PATH").as_deref(), Some("/usr/bin:/bin"));
+        assert_eq!(get(&e, "SUDO_USER").as_deref(), Some("bob"));
+        assert_eq!(get(&e, "TERM").as_deref(), Some("xterm"));
+        assert!(get(&e, "EDITOR").is_none());
     }
 
     #[test]

@@ -1,0 +1,14 @@
+# /etc/sudoers -- owner root, mode 0440. Edit it with `visudo`.
+#
+# KyaniteAuth's sudo understands a strict SUBSET of the sudoers grammar and refuses to run
+# if the file contains anything else (see the README).
+
+Defaults	secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Defaults	timestamp_timeout=15
+
+# root and the members of the "sudo" group may run anything as anyone.
+root	ALL=(ALL:ALL) ALL
+%sudo	ALL=(ALL:ALL) ALL
+
+# Drop-in files (names without a dot) in /etc/sudoers.d are read as well.
+@includedir /etc/sudoers.d

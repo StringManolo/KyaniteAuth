@@ -209,7 +209,7 @@ fn run(caller_env: &env::EnvVars) -> i32 {
     cmd.arg0(format!("-{base}"));
     // Brush and Bash only act as login shells when asked explicitly (as Kyanite's init does).
     if base == "brush" || base == "bash" {
-        cmd.arg("-l");
+        cmd.arg("-i").arg("-l");
     }
     cmd.env_clear();
     for (k, v) in &vars {
