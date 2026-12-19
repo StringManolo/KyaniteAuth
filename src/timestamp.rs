@@ -83,7 +83,10 @@ impl SessionKey {
 fn format_records(recs: &[Record]) -> String {
     let mut s = String::new();
     for r in recs {
-        s.push_str(&format!("{} {} {} {}\n", r.key.sid, r.key.sid_start, r.key.tty, r.at));
+        s.push_str(&format!(
+            "{} {} {} {}\n",
+            r.key.sid, r.key.sid_start, r.key.tty, r.at
+        ));
     }
     s
 }
@@ -95,11 +98,18 @@ fn parse_records(text: &str) -> Vec<Record> {
         if f.len() != 4 {
             continue;
         }
-        if let (Ok(sid), Ok(sid_start), Ok(tty), Ok(at)) =
-            (f[0].parse::<u32>(), f[1].parse::<u64>(), f[2].parse::<u64>(), f[3].parse::<u64>())
-        {
+        if let (Ok(sid), Ok(sid_start), Ok(tty), Ok(at)) = (
+            f[0].parse::<u32>(),
+            f[1].parse::<u64>(),
+            f[2].parse::<u64>(),
+            f[3].parse::<u64>(),
+        ) {
             out.push(Record {
-                key: SessionKey { sid, sid_start, tty },
+                key: SessionKey {
+                    sid,
+                    sid_start,
+                    tty,
+                },
                 at,
             });
         }
@@ -126,13 +136,22 @@ impl Store {
     }
 
     fn ensure_dir(&self) -> io::Result<()> {
-        DirBuilder::new().recursive(true).mode(0o700).create(&self.dir)?;
+        DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&self.dir)?;
         let md = fs::symlink_metadata(&self.dir)?;
         if !md.is_dir() {
-            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "timestamp directory is not a directory"));
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "timestamp directory is not a directory",
+            ));
         }
         if self.strict && (md.uid() != 0 || md.mode() & 0o077 != 0) {
-            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "unsafe timestamp directory"));
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "unsafe timestamp directory",
+            ));
         }
         Ok(())
     }
@@ -141,14 +160,19 @@ impl Store {
     fn open(&self, uid: u32, create: bool) -> io::Result<File> {
         let path = self.dir.join(uid.to_string());
         let mut o = OpenOptions::new();
-        o.read(true).write(true).custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+        o.read(true)
+            .write(true)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
         if create {
             o.create(true).mode(0o600);
         }
         let f = o.open(path)?;
         let md = f.metadata()?;
         if !md.is_file() || (self.strict && (md.uid() != 0 || md.mode() & 0o077 != 0)) {
-            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "unsafe timestamp file"));
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "unsafe timestamp file",
+            ));
         }
         // SAFETY: flock on a descriptor we own.
         if unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX) } != 0 {
@@ -215,7 +239,10 @@ impl Store {
             return;
         }
         if let Ok(mut f) = self.open(uid, false) {
-            let recs: Vec<Record> = Store::load(&mut f).into_iter().filter(|r| r.key != *key).collect();
+            let recs: Vec<Record> = Store::load(&mut f)
+                .into_iter()
+                .filter(|r| r.key != *key)
+                .collect();
             let _ = Store::save(&mut f, &recs);
         }
     }
@@ -261,7 +288,10 @@ mod tests {
             tty: 5,
         };
         let k2 = SessionKey { sid: 2, ..k1 };
-        let k3 = SessionKey { sid_start: 101, ..k1 };
+        let k3 = SessionKey {
+            sid_start: 101,
+            ..k1
+        };
         assert!(!store.is_valid(1000, &k1, 15));
         store.touch(1000, &k1).unwrap();
         assert!(store.is_valid(1000, &k1, 15));

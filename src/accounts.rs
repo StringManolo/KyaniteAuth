@@ -139,7 +139,9 @@ impl Table {
     }
 
     fn index_of(&self, name: &str) -> Option<usize> {
-        self.lines.iter().position(|l| l.split(':').next() == Some(name))
+        self.lines
+            .iter()
+            .position(|l| l.split(':').next() == Some(name))
     }
 
     fn fields(&self, idx: usize, min: usize) -> Vec<String> {
@@ -202,7 +204,10 @@ fn new_salt() -> io::Result<String> {
     let mut buf = [0u8; 16];
     File::open("/dev/urandom")?.read_exact(&mut buf)?;
     // 256 is a multiple of 64, so this does not bias the result.
-    Ok(buf.iter().map(|b| ALPHABET[(*b & 63) as usize] as char).collect())
+    Ok(buf
+        .iter()
+        .map(|b| ALPHABET[(*b & 63) as usize] as char)
+        .collect())
 }
 
 /// A new SHA-512 hash (`$6$rounds=...$salt$...`), checked by verifying it right away.
@@ -221,7 +226,9 @@ pub fn hash_password(password: &[u8]) -> Result<String, String> {
 /// The quality rules for NEW passwords chosen by an ordinary user (root is not held to them).
 pub fn check_new_password(user: &str, password: &[u8]) -> Result<(), String> {
     if password.len() < MIN_PASSWORD_LEN {
-        return Err(format!("the password must have at least {MIN_PASSWORD_LEN} characters"));
+        return Err(format!(
+            "the password must have at least {MIN_PASSWORD_LEN} characters"
+        ));
     }
     if password == user.as_bytes() {
         return Err("the password must not be the user name".to_string());
@@ -278,12 +285,21 @@ pub fn add_user(p: &Paths, nu: &NewUser) -> Result<Created, String> {
     if !valid_account_name(&nu.name) {
         return Err(format!("invalid user name '{}'", nu.name));
     }
-    let shell = nu.shell.clone().unwrap_or_else(|| crate::DEFAULT_SHELL.to_string());
-    let home = nu.home.clone().unwrap_or_else(|| format!("/home/{}", nu.name));
+    let shell = nu
+        .shell
+        .clone()
+        .unwrap_or_else(|| crate::DEFAULT_SHELL.to_string());
+    let home = nu
+        .home
+        .clone()
+        .unwrap_or_else(|| format!("/home/{}", nu.name));
     if !shell.starts_with('/') || !home.starts_with('/') {
         return Err("the home directory and the shell must be absolute paths".to_string());
     }
-    if ![&shell, &home, &nu.comment].iter().all(|s| text_field_ok(s)) {
+    if ![&shell, &home, &nu.comment]
+        .iter()
+        .all(|s| text_field_ok(s))
+    {
         return Err("fields must not contain ':' or line breaks".to_string());
     }
     if let Some(h) = &nu.hash {
@@ -320,7 +336,9 @@ pub fn add_user(p: &Paths, nu: &NewUser) -> Result<Created, String> {
                 let i = group
                     .index_of(g)
                     .ok_or_else(|| format!("group '{g}' does not exist"))?;
-                group.fields(i, 4)[2].parse::<u32>().map_err(|_| "corrupt group file".to_string())?
+                group.fields(i, 4)[2]
+                    .parse::<u32>()
+                    .map_err(|_| "corrupt group file".to_string())?
             }
         },
         None if nu.no_user_group => 100,
@@ -347,7 +365,11 @@ pub fn add_user(p: &Paths, nu: &NewUser) -> Result<Created, String> {
             .index_of(g)
             .ok_or_else(|| format!("group '{g}' does not exist"))?;
         let mut f = group.fields(i, 4);
-        let mut members: Vec<String> = f[3].split(',').filter(|m| !m.is_empty()).map(String::from).collect();
+        let mut members: Vec<String> = f[3]
+            .split(',')
+            .filter(|m| !m.is_empty())
+            .map(String::from)
+            .collect();
         if !members.contains(&nu.name) {
             members.push(nu.name.clone());
         }
@@ -356,13 +378,17 @@ pub fn add_user(p: &Paths, nu: &NewUser) -> Result<Created, String> {
         group_changed = true;
     }
 
-    passwd
-        .lines
-        .push(format!("{}:x:{}:{}:{}:{}:{}", nu.name, uid, gid, nu.comment, home, shell));
+    passwd.lines.push(format!(
+        "{}:x:{}:{}:{}:{}:{}",
+        nu.name, uid, gid, nu.comment, home, shell
+    ));
     let hash = nu.hash.clone().unwrap_or_else(|| "!".to_string());
-    shadow
-        .lines
-        .push(format!("{}:{}:{}:0:99999:7:::", nu.name, hash, sys::today_days()));
+    shadow.lines.push(format!(
+        "{}:{}:{}:0:99999:7:::",
+        nu.name,
+        hash,
+        sys::today_days()
+    ));
 
     if group_changed {
         group.save(&p.group)?;
@@ -420,7 +446,8 @@ fn copy_tree(src: &Path, dst: &Path, uid: u32, gid: u32) -> Result<(), String> {
         } else if ft.is_dir() {
             fs::create_dir(&to).map_err(|e| io_err(&to, e))?;
             let mode = fs::metadata(&from).map_err(|e| io_err(&from, e))?.mode() & 0o777;
-            fs::set_permissions(&to, fs::Permissions::from_mode(mode)).map_err(|e| io_err(&to, e))?;
+            fs::set_permissions(&to, fs::Permissions::from_mode(mode))
+                .map_err(|e| io_err(&to, e))?;
             chown_best_effort(&to, uid, gid, false)?;
             copy_tree(&from, &to, uid, gid)?;
         } else if ft.is_file() {
@@ -475,7 +502,10 @@ pub fn del_group(p: &Paths, name: &str) -> Result<(), String> {
         .index_of(name)
         .ok_or_else(|| format!("group '{name}' does not exist"))?;
     let gid = group.fields(i, 4)[2].clone();
-    let is_primary = passwd.lines.iter().any(|l| l.split(':').nth(3) == Some(gid.as_str()));
+    let is_primary = passwd
+        .lines
+        .iter()
+        .any(|l| l.split(':').nth(3) == Some(gid.as_str()));
     if is_primary {
         return Err(format!("'{name}' is the primary group of a user"));
     }
@@ -502,7 +532,9 @@ pub fn set_password_hash(p: &Paths, name: &str, hash: &str) -> Result<(), String
             f[2] = today;
             shadow.lines[i] = f.join(":");
         }
-        None => shadow.lines.push(format!("{name}:{hash}:{today}:0:99999:7:::")),
+        None => shadow
+            .lines
+            .push(format!("{name}:{hash}:{today}:0:99999:7:::")),
     }
     shadow.save(&p.shadow)
 }
@@ -550,7 +582,12 @@ pub fn set_passwd_field(p: &Paths, name: &str, col: usize, value: &str) -> Resul
 }
 
 /// Replace (`append == false`) or extend the user's supplementary groups.
-pub fn set_supplementary(p: &Paths, user: &str, groups: &[String], append: bool) -> Result<(), String> {
+pub fn set_supplementary(
+    p: &Paths,
+    user: &str,
+    groups: &[String],
+    append: bool,
+) -> Result<(), String> {
     let _lock = lock(p)?;
     let passwd = Table::load(&p.passwd, 0o644)?;
     if passwd.index_of(user).is_none() {
@@ -565,7 +602,11 @@ pub fn set_supplementary(p: &Paths, user: &str, groups: &[String], append: bool)
     for i in 0..group.lines.len() {
         let mut f = group.fields(i, 4);
         let listed = groups.iter().any(|g| *g == f[0]);
-        let mut members: Vec<String> = f[3].split(',').filter(|m| !m.is_empty()).map(String::from).collect();
+        let mut members: Vec<String> = f[3]
+            .split(',')
+            .filter(|m| !m.is_empty())
+            .map(String::from)
+            .collect();
         let has = members.iter().any(|m| m == user);
         if listed && !has {
             members.push(user.to_string());
@@ -601,14 +642,22 @@ pub fn del_user(p: &Paths, name: &str) -> Result<String, String> {
     }
 
     let mut group = Table::load(&p.group, 0o644)?;
-    let other_primary = passwd.lines.iter().any(|l| l.split(':').nth(3) == Some(gid.as_str()));
+    let other_primary = passwd
+        .lines
+        .iter()
+        .any(|l| l.split(':').nth(3) == Some(gid.as_str()));
     let mut keep = Vec::new();
     for idx in 0..group.lines.len() {
         let mut gf = group.fields(idx, 4);
-        let mut members: Vec<String> = gf[3].split(',').filter(|m| !m.is_empty()).map(String::from).collect();
+        let mut members: Vec<String> = gf[3]
+            .split(',')
+            .filter(|m| !m.is_empty())
+            .map(String::from)
+            .collect();
         members.retain(|m| m != name);
         gf[3] = members.join(",");
-        let private_and_empty = gf[0] == name && gf[2] == gid && members.is_empty() && !other_primary;
+        let private_and_empty =
+            gf[0] == name && gf[2] == gid && members.is_empty() && !other_primary;
         if !private_and_empty {
             keep.push(gf.join(":"));
         }
@@ -634,7 +683,10 @@ pub fn remove_home(p: &Paths, home: &str) -> Result<(), String> {
         Err(e) => return Err(io_err(&dir, e)),
     };
     if md.file_type().is_symlink() || !md.is_dir() {
-        return Err(format!("{} is not a plain directory; not removing it", dir.display()));
+        return Err(format!(
+            "{} is not a plain directory; not removing it",
+            dir.display()
+        ));
     }
     fs::remove_dir_all(&dir).map_err(|e| io_err(&dir, e))
 }
@@ -719,12 +771,23 @@ mod tests {
         assert!(sh.contains("alice:!:"));
         assert!(sh.ends_with(":0:99999:7:::\n"));
         // a second user gets the next ids
-        let c2 = add_user(&p, &NewUser { name: "bob".into(), ..Default::default() }).unwrap();
+        let c2 = add_user(
+            &p,
+            &NewUser {
+                name: "bob".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
         assert_eq!((c2.uid, c2.gid), (1001, 1001));
         // duplicates and unknown groups are refused, and nothing is half-written
         assert!(add_user(&p, &nu).is_err());
         let before = read(&p.passwd);
-        let bad = NewUser { name: "carol".into(), groups: vec!["nope".into()], ..Default::default() };
+        let bad = NewUser {
+            name: "carol".into(),
+            groups: vec!["nope".into()],
+            ..Default::default()
+        };
         assert!(add_user(&p, &bad).is_err());
         assert_eq!(read(&p.passwd), before);
         let _ = fs::remove_dir_all(&p.root);
@@ -733,7 +796,14 @@ mod tests {
     #[test]
     fn password_lock_and_groups() {
         let p = scratch();
-        add_user(&p, &NewUser { name: "alice".into(), ..Default::default() }).unwrap();
+        add_user(
+            &p,
+            &NewUser {
+                name: "alice".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
         let h = hash_password(b"a good passphrase").unwrap();
         set_password_hash(&p, "alice", &h).unwrap();
         assert!(read(&p.shadow).contains(&format!("alice:{h}:")));
@@ -755,14 +825,29 @@ mod tests {
     #[test]
     fn unlock_never_creates_an_empty_password() {
         let p = scratch();
-        add_user(&p, &NewUser { name: "alice".into(), ..Default::default() }).unwrap();
+        add_user(
+            &p,
+            &NewUser {
+                name: "alice".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
         assert!(set_locked(&p, "alice", false).is_err()); // "!" -> ""
     }
 
     #[test]
     fn delete_user_and_private_group() {
         let p = scratch();
-        add_user(&p, &NewUser { name: "alice".into(), groups: vec!["sudo".into()], ..Default::default() }).unwrap();
+        add_user(
+            &p,
+            &NewUser {
+                name: "alice".into(),
+                groups: vec!["sudo".into()],
+                ..Default::default()
+            },
+        )
+        .unwrap();
         let home = del_user(&p, "alice").unwrap();
         assert_eq!(home, "/home/alice");
         assert!(!read(&p.passwd).contains("alice"));
@@ -782,7 +867,15 @@ mod tests {
         assert!(add_group(&p, "devs", None).is_err());
         assert_eq!(ensure_group(&p, "devs", None).unwrap(), 1000);
         assert_eq!(ensure_group(&p, "sudo", Some(27)).unwrap(), 27);
-        add_user(&p, &NewUser { name: "alice".into(), group: Some("devs".into()), ..Default::default() }).unwrap();
+        add_user(
+            &p,
+            &NewUser {
+                name: "alice".into(),
+                group: Some("devs".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
         assert!(del_group(&p, "devs").is_err()); // primary group of alice
         assert!(del_group(&p, "sudo").is_ok());
         let _ = fs::remove_dir_all(&p.root);

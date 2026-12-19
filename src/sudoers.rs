@@ -171,11 +171,13 @@ fn parse_defaults(rest: &str) -> Result<Vec<Item>, String> {
                 return Err(format!("cannot negate '{}'", k.trim()));
             }
             match k.trim() {
-                "secure_path" => items.push(Item::Setting(Setting::SecurePath(parse_secure_path(v)?))),
+                "secure_path" => {
+                    items.push(Item::Setting(Setting::SecurePath(parse_secure_path(v)?)))
+                }
                 "timestamp_timeout" => {
-                    let n = unquote(v)?
-                        .parse::<u64>()
-                        .map_err(|_| "timestamp_timeout must be a non-negative integer".to_string())?;
+                    let n = unquote(v)?.parse::<u64>().map_err(|_| {
+                        "timestamp_timeout must be a non-negative integer".to_string()
+                    })?;
                     items.push(Item::Setting(Setting::TimestampTimeout(n)));
                 }
                 other => return Err(format!("unsupported Defaults setting '{other}'")),
@@ -183,7 +185,9 @@ fn parse_defaults(rest: &str) -> Result<Vec<Item>, String> {
         } else {
             match body {
                 "env_reset" if !neg => items.push(Item::Setting(Setting::Ignored)),
-                "mail_badpass" | "use_pty" | "lecture" => items.push(Item::Setting(Setting::Ignored)),
+                "mail_badpass" | "use_pty" | "lecture" => {
+                    items.push(Item::Setting(Setting::Ignored))
+                }
                 other => return Err(format!("unsupported Defaults flag '{other}'")),
             }
         }
@@ -233,7 +237,9 @@ fn parse_runas(inner: &str) -> Result<RunAs, String> {
     if let Some(g) = groups {
         for name in g.split(',') {
             let name = name.trim();
-            if name != "ALL" && !(valid_name(name) && !name.starts_with(['!', '+', '#', '%', '\\', '"'])) {
+            if name != "ALL"
+                && !(valid_name(name) && !name.starts_with(['!', '+', '#', '%', '\\', '"']))
+            {
                 return Err(format!("unsupported run-as group '{name}'"));
             }
         }
@@ -318,7 +324,10 @@ fn parse_rule(l: &str) -> Result<Rule, String> {
             }
         }
         if let Some(tag) = s.split_whitespace().next() {
-            if tag.len() > 1 && tag.ends_with(':') && tag.chars().all(|c| c.is_ascii_uppercase() || c == ':') {
+            if tag.len() > 1
+                && tag.ends_with(':')
+                && tag.chars().all(|c| c.is_ascii_uppercase() || c == ':')
+            {
                 return Err(format!("unsupported tag '{tag}'"));
             }
         }
@@ -457,7 +466,14 @@ impl Config {
     }
 
     /// May `id` run `cmd args` as `runas`? The last matching rule decides.
-    pub fn authorize(&self, id: &Identity, host: &str, runas: &str, cmd: &str, args: &[String]) -> Option<Decision> {
+    pub fn authorize(
+        &self,
+        id: &Identity,
+        host: &str,
+        runas: &str,
+        cmd: &str,
+        args: &[String],
+    ) -> Option<Decision> {
         let mut result = None;
         for rule in &self.rules {
             if !Config::rule_applies(rule, id, host) {
@@ -481,7 +497,11 @@ impl Config {
     /// True when the user has rules and none of them asks for a password.
     pub fn all_nopasswd(&self, id: &Identity, host: &str) -> bool {
         let mut any = false;
-        for rule in self.rules.iter().filter(|r| Config::rule_applies(r, id, host)) {
+        for rule in self
+            .rules
+            .iter()
+            .filter(|r| Config::rule_applies(r, id, host))
+        {
             for spec in &rule.specs {
                 any = true;
                 if !spec.nopasswd {
@@ -495,7 +515,11 @@ impl Config {
     /// Human-readable lines for `sudo -l`.
     pub fn list(&self, id: &Identity, host: &str) -> Vec<String> {
         let mut out = Vec::new();
-        for rule in self.rules.iter().filter(|r| Config::rule_applies(r, id, host)) {
+        for rule in self
+            .rules
+            .iter()
+            .filter(|r| Config::rule_applies(r, id, host))
+        {
             for spec in &rule.specs {
                 let runas = match &spec.runas {
                     RunAs::All => "ALL".to_string(),
@@ -518,7 +542,10 @@ impl Config {
 }
 
 fn unsafe_file(path: &Path, why: &str) -> io::Error {
-    io::Error::new(io::ErrorKind::PermissionDenied, format!("{}: {}", path.display(), why))
+    io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        format!("{}: {}", path.display(), why),
+    )
 }
 
 /// Read a sudoers file. With `strict`, it must be a regular file owned by root that
@@ -559,7 +586,10 @@ fn list_dir(dir: &Path, strict: bool) -> Result<Vec<PathBuf>, String> {
         return Err(format!("{}: not a directory", dir.display()));
     }
     if strict && (md.uid() != 0 || md.mode() & 0o022 != 0) {
-        return Err(format!("{}: unsafe ownership or permissions", dir.display()));
+        return Err(format!(
+            "{}: unsafe ownership or permissions",
+            dir.display()
+        ));
     }
     let mut files = Vec::new();
     let entries = fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -631,7 +661,11 @@ mod tests {
         assert!(items.contains(&Item::IncludeDir("/etc/sudoers.d".to_string())));
         let c = Config::from_items(items);
         assert_eq!(c.rules.len(), 2);
-        assert!(c.secure_path.as_deref().unwrap().starts_with("/usr/local/sbin"));
+        assert!(c
+            .secure_path
+            .as_deref()
+            .unwrap()
+            .starts_with("/usr/local/sbin"));
         assert_eq!(c.timestamp_timeout_min, 15);
     }
 
@@ -640,9 +674,21 @@ mod tests {
         let c = Config::from_text(DEBIAN).unwrap();
         let sudo = vec!["sudo".to_string()];
         let none: Vec<String> = Vec::new();
-        assert!(c.authorize(&id("alice", &sudo), "h", "root", "/usr/bin/apt", &args(&["update"])).is_some());
-        assert!(c.authorize(&id("bob", &none), "h", "root", "/usr/bin/apt", &args(&[])).is_none());
-        assert!(c.authorize(&id("root", &none), "h", "bob", "/bin/sh", &args(&[])).is_some());
+        assert!(c
+            .authorize(
+                &id("alice", &sudo),
+                "h",
+                "root",
+                "/usr/bin/apt",
+                &args(&["update"])
+            )
+            .is_some());
+        assert!(c
+            .authorize(&id("bob", &none), "h", "root", "/usr/bin/apt", &args(&[]))
+            .is_none());
+        assert!(c
+            .authorize(&id("root", &none), "h", "bob", "/bin/sh", &args(&[]))
+            .is_some());
     }
 
     #[test]
@@ -654,45 +700,84 @@ mod tests {
         .unwrap();
         let none: Vec<String> = Vec::new();
         let a = id("alice", &none);
-        assert!(c.authorize(&a, "h", "root", "/usr/bin/apt", &args(&["update"])).is_some());
-        assert!(c.authorize(&a, "h", "root", "/usr/bin/apt", &args(&["upgrade"])).is_none());
-        assert!(c.authorize(&a, "h", "root", "/usr/bin/apt", &args(&[])).is_none());
-        assert!(c.authorize(&a, "h", "root", "/usr/bin/systemctl", &args(&[])).is_some());
-        assert!(c.authorize(&a, "h", "root", "/usr/bin/systemctl", &args(&["stop"])).is_none());
-        assert!(c.authorize(&a, "h", "bob", "/usr/bin/apt", &args(&["update"])).is_none());
+        assert!(c
+            .authorize(&a, "h", "root", "/usr/bin/apt", &args(&["update"]))
+            .is_some());
+        assert!(c
+            .authorize(&a, "h", "root", "/usr/bin/apt", &args(&["upgrade"]))
+            .is_none());
+        assert!(c
+            .authorize(&a, "h", "root", "/usr/bin/apt", &args(&[]))
+            .is_none());
+        assert!(c
+            .authorize(&a, "h", "root", "/usr/bin/systemctl", &args(&[]))
+            .is_some());
+        assert!(c
+            .authorize(&a, "h", "root", "/usr/bin/systemctl", &args(&["stop"]))
+            .is_none());
+        assert!(c
+            .authorize(&a, "h", "bob", "/usr/bin/apt", &args(&["update"]))
+            .is_none());
         let b = id("bob", &none);
-        let d = c.authorize(&b, "h", "alice", "/bin/ls", &args(&["-l"])).unwrap();
+        let d = c
+            .authorize(&b, "h", "alice", "/bin/ls", &args(&["-l"]))
+            .unwrap();
         assert!(d.nopasswd);
-        assert!(c.authorize(&b, "h", "root", "/bin/ls", &args(&[])).is_none());
+        assert!(c
+            .authorize(&b, "h", "root", "/bin/ls", &args(&[]))
+            .is_none());
     }
 
     #[test]
     fn last_match_wins_for_password_tag() {
-        let c = Config::from_text("%wheel ALL=(ALL) NOPASSWD: ALL\nalice ALL=(ALL) PASSWD: ALL\n").unwrap();
+        let c = Config::from_text("%wheel ALL=(ALL) NOPASSWD: ALL\nalice ALL=(ALL) PASSWD: ALL\n")
+            .unwrap();
         let g = vec!["wheel".to_string()];
-        let d = c.authorize(&id("alice", &g), "h", "root", "/bin/x", &args(&[])).unwrap();
+        let d = c
+            .authorize(&id("alice", &g), "h", "root", "/bin/x", &args(&[]))
+            .unwrap();
         assert!(!d.nopasswd);
-        let d = c.authorize(&id("carol", &g), "h", "root", "/bin/x", &args(&[])).unwrap();
+        let d = c
+            .authorize(&id("carol", &g), "h", "root", "/bin/x", &args(&[]))
+            .unwrap();
         assert!(d.nopasswd);
     }
 
     #[test]
     fn runas_and_tags_persist_across_commas() {
-        let c = Config::from_text("alice ALL=(bob) NOPASSWD: /bin/a, (carol) PASSWD: /bin/b, /bin/c\n").unwrap();
+        let c =
+            Config::from_text("alice ALL=(bob) NOPASSWD: /bin/a, (carol) PASSWD: /bin/b, /bin/c\n")
+                .unwrap();
         let none: Vec<String> = Vec::new();
         let a = id("alice", &none);
-        assert!(c.authorize(&a, "h", "bob", "/bin/a", &args(&[])).unwrap().nopasswd);
+        assert!(
+            c.authorize(&a, "h", "bob", "/bin/a", &args(&[]))
+                .unwrap()
+                .nopasswd
+        );
         assert!(c.authorize(&a, "h", "bob", "/bin/b", &args(&[])).is_none());
-        assert!(!c.authorize(&a, "h", "carol", "/bin/b", &args(&[])).unwrap().nopasswd);
-        assert!(!c.authorize(&a, "h", "carol", "/bin/c", &args(&[])).unwrap().nopasswd);
+        assert!(
+            !c.authorize(&a, "h", "carol", "/bin/b", &args(&[]))
+                .unwrap()
+                .nopasswd
+        );
+        assert!(
+            !c.authorize(&a, "h", "carol", "/bin/c", &args(&[]))
+                .unwrap()
+                .nopasswd
+        );
     }
 
     #[test]
     fn host_matching() {
         let c = Config::from_text("alice kyanite = (ALL) ALL\n").unwrap();
         let none: Vec<String> = Vec::new();
-        assert!(c.authorize(&id("alice", &none), "kyanite", "root", "/bin/x", &args(&[])).is_some());
-        assert!(c.authorize(&id("alice", &none), "other", "root", "/bin/x", &args(&[])).is_none());
+        assert!(c
+            .authorize(&id("alice", &none), "kyanite", "root", "/bin/x", &args(&[]))
+            .is_some());
+        assert!(c
+            .authorize(&id("alice", &none), "other", "root", "/bin/x", &args(&[]))
+            .is_none());
     }
 
     #[test]
@@ -732,17 +817,22 @@ mod tests {
 
     #[test]
     fn listing() {
-        let c = Config::from_text("alice ALL=(ALL:ALL) NOPASSWD: /usr/bin/apt update, ALL\n").unwrap();
+        let c =
+            Config::from_text("alice ALL=(ALL:ALL) NOPASSWD: /usr/bin/apt update, ALL\n").unwrap();
         let none: Vec<String> = Vec::new();
         let l = c.list(&id("alice", &none), "h");
-        assert_eq!(l, vec!["(ALL) NOPASSWD: /usr/bin/apt update", "(ALL) NOPASSWD: ALL"]);
+        assert_eq!(
+            l,
+            vec!["(ALL) NOPASSWD: /usr/bin/apt update", "(ALL) NOPASSWD: ALL"]
+        );
         assert!(c.all_nopasswd(&id("alice", &none), "h"));
         assert!(!c.all_nopasswd(&id("bob", &none), "h"));
     }
 
     #[test]
     fn timestamp_timeout_setting() {
-        let c = Config::from_text("Defaults timestamp_timeout=5\nDefaults timestamp_timeout=0\n").unwrap();
+        let c = Config::from_text("Defaults timestamp_timeout=5\nDefaults timestamp_timeout=0\n")
+            .unwrap();
         assert_eq!(c.timestamp_timeout_min, 0);
     }
 }

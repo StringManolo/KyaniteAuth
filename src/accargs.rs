@@ -100,7 +100,12 @@ mod tests {
         v.iter().map(|s| s.to_string()).collect()
     }
 
-    const LONG: &[(&str, char)] = &[("groups", 'G'), ("append", 'a'), ("shell", 's'), ("root", 'R')];
+    const LONG: &[(&str, char)] = &[
+        ("groups", 'G'),
+        ("append", 'a'),
+        ("shell", 's'),
+        ("root", 'R'),
+    ];
 
     #[test]
     fn clusters_values_and_positionals() {
@@ -112,7 +117,13 @@ mod tests {
 
     #[test]
     fn attached_and_long_values() {
-        let p = parse(&a(&["-s/bin/brush", "--groups=sudo", "--root", "/mnt", "bob"]), "GsR", "a", LONG).unwrap();
+        let p = parse(
+            &a(&["-s/bin/brush", "--groups=sudo", "--root", "/mnt", "bob"]),
+            "GsR",
+            "a",
+            LONG,
+        )
+        .unwrap();
         assert_eq!(p.value('s'), Some("/bin/brush"));
         assert_eq!(p.value('G'), Some("sudo"));
         assert_eq!(p.value('R'), Some("/mnt"));

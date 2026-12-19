@@ -34,7 +34,11 @@ pub fn drop_privileges(uid: u32, gid: u32, groups: &[u32]) -> io::Result<()> {
     }
     let (mut gr, mut ge, mut gs) = (0u32, 0u32, 0u32);
     // SAFETY: the three pointers are valid and writable.
-    if unsafe { libc::getresgid(&mut gr, &mut ge, &mut gs) } != 0 || gr != gid || ge != gid || gs != gid {
+    if unsafe { libc::getresgid(&mut gr, &mut ge, &mut gs) } != 0
+        || gr != gid
+        || ge != gid
+        || gs != gid
+    {
         return Err(io::Error::other("group id change was not applied"));
     }
     if uid != 0 {
@@ -49,7 +53,9 @@ pub fn drop_privileges(uid: u32, gid: u32, groups: &[u32]) -> io::Result<()> {
             // Users are not a security boundary there, so go on, but make sure the
             // identity we hand over is the requested one.
             // SAFETY: plain syscalls with integer arguments.
-            if unsafe { libc::setresgid(gid, gid, gid) } != 0 || unsafe { libc::setresuid(uid, uid, uid) } != 0 {
+            if unsafe { libc::setresgid(gid, gid, gid) } != 0
+                || unsafe { libc::setresuid(uid, uid, uid) } != 0
+            {
                 return Err(os_err("re-dropping privileges"));
             }
         }

@@ -169,7 +169,8 @@ fn run() -> i32 {
             Ok(_) => break,
             Err(e) => {
                 say(&format!("visudo: {e}"));
-                match term::read_line("What now? [e] edit again, [x] exit without saving: ", 0, 16) {
+                match term::read_line("What now? [e] edit again, [x] exit without saving: ", 0, 16)
+                {
                     Ok(ans) if ans.eq_ignore_ascii_case("e") => continue,
                     _ => {
                         say("visudo: nothing was saved");
@@ -201,7 +202,10 @@ fn run() -> i32 {
         return 1;
     }
     if let Err(e) = fs::rename(&tmp, &opts.file) {
-        say(&format!("visudo: cannot install {}: {e}", opts.file.display()));
+        say(&format!(
+            "visudo: cannot install {}: {e}",
+            opts.file.display()
+        ));
         return 1;
     }
     guard.armed = false;

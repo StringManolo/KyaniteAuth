@@ -44,8 +44,9 @@ fn safe_term(v: &[u8]) -> bool {
 /// Locale variables can name files: no slashes or format characters.
 fn safe_locale(v: &[u8]) -> bool {
     v.len() <= 64
-        && v.iter()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(*b, b'-' | b'_' | b'.' | b'@' | b':' | b','))
+        && v.iter().all(|b| {
+            b.is_ascii_alphanumeric() || matches!(*b, b'-' | b'_' | b'.' | b'@' | b':' | b',')
+        })
 }
 
 /// Variables that change how programs load code or interpret input; never forwarded when
@@ -128,7 +129,13 @@ pub fn su_env(caller: &EnvVars, user: &User, shell: &str) -> EnvVars {
 }
 
 /// `sudo`: a clean environment (like `login_env`) with a fixed PATH and the SUDO_* variables.
-pub fn sudo_env(caller: &EnvVars, user: &User, shell: &str, path: &str, extra: &[(&str, String)]) -> EnvVars {
+pub fn sudo_env(
+    caller: &EnvVars,
+    user: &User,
+    shell: &str,
+    path: &str,
+    extra: &[(&str, String)],
+) -> EnvVars {
     let mut vars = keep_basics(caller);
     set_identity(&mut vars, user, shell);
     set(&mut vars, "PATH", path);
@@ -187,7 +194,11 @@ mod tests {
 
     #[test]
     fn path_like_term_and_locale_are_dropped() {
-        let caller = ev(&[("TERM", "../../tmp/x"), ("LANG", "/tmp/locale"), ("LC_ALL", "C%n")]);
+        let caller = ev(&[
+            ("TERM", "../../tmp/x"),
+            ("LANG", "/tmp/locale"),
+            ("LC_ALL", "C%n"),
+        ]);
         let e = keep_basics(&caller);
         assert!(e.is_empty());
     }
@@ -212,7 +223,13 @@ mod tests {
     #[test]
     fn sudo_env_has_fixed_path_and_sudo_vars() {
         let caller = ev(&[("PATH", "/tmp/evil"), ("TERM", "xterm"), ("EDITOR", "vi")]);
-        let e = sudo_env(&caller, &alice(), "/bin/brush", "/usr/bin:/bin", &[("SUDO_USER", "bob".to_string())]);
+        let e = sudo_env(
+            &caller,
+            &alice(),
+            "/bin/brush",
+            "/usr/bin:/bin",
+            &[("SUDO_USER", "bob".to_string())],
+        );
         assert_eq!(get(&e, "PATH").as_deref(), Some("/usr/bin:/bin"));
         assert_eq!(get(&e, "SUDO_USER").as_deref(), Some("bob"));
         assert_eq!(get(&e, "TERM").as_deref(), Some("xterm"));

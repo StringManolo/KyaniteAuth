@@ -45,7 +45,9 @@ pub fn parse(args: &[String]) -> Result<SuOptions, String> {
                             i += 1;
                             match args.get(i) {
                                 Some(v) => v.clone(),
-                                None => return Err(format!("option '--{name}' requires an argument")),
+                                None => {
+                                    return Err(format!("option '--{name}' requires an argument"))
+                                }
                             }
                         }
                     };
@@ -73,7 +75,9 @@ pub fn parse(args: &[String]) -> Result<SuOptions, String> {
                             i += 1;
                             match args.get(i) {
                                 Some(v) => v.clone(),
-                                None => return Err(format!("option requires an argument -- '{ch}'")),
+                                None => {
+                                    return Err(format!("option requires an argument -- '{ch}'"))
+                                }
                             }
                         };
                         if ch == 'c' {
@@ -131,7 +135,10 @@ mod tests {
 
     #[test]
     fn command_before_and_after_user() {
-        assert_eq!(p(&["alice", "-c", "ls"]).unwrap().command.as_deref(), Some("ls"));
+        assert_eq!(
+            p(&["alice", "-c", "ls"]).unwrap().command.as_deref(),
+            Some("ls")
+        );
         assert_eq!(p(&["-c", "ls", "alice"]).unwrap().user, "alice");
         assert_eq!(p(&["-cls"]).unwrap().command.as_deref(), Some("ls"));
         assert_eq!(p(&["--command=ls"]).unwrap().command.as_deref(), Some("ls"));
@@ -148,7 +155,10 @@ mod tests {
 
     #[test]
     fn shell_option() {
-        assert_eq!(p(&["-s", "/bin/sh", "bob"]).unwrap().shell.as_deref(), Some("/bin/sh"));
+        assert_eq!(
+            p(&["-s", "/bin/sh", "bob"]).unwrap().shell.as_deref(),
+            Some("/bin/sh")
+        );
     }
 
     #[test]

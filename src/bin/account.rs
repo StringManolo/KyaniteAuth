@@ -83,11 +83,15 @@ fn one_name(p: &accargs::Parsed) -> Result<String, String> {
 }
 
 fn split_list(s: &str) -> Vec<String> {
-    s.split(',').filter(|g| !g.is_empty()).map(String::from).collect()
+    s.split(',')
+        .filter(|g| !g.is_empty())
+        .map(String::from)
+        .collect()
 }
 
 fn parse_u32(what: &str, s: &str) -> Result<u32, String> {
-    s.parse::<u32>().map_err(|_| format!("invalid {what} '{s}'"))
+    s.parse::<u32>()
+        .map_err(|_| format!("invalid {what} '{s}'"))
 }
 
 fn useradd(args: &[String]) -> Result<(), String> {
@@ -202,7 +206,12 @@ fn userdel(args: &[String]) -> Result<(), String> {
 }
 
 fn groupadd(args: &[String]) -> Result<(), String> {
-    let p = accargs::parse(args, "gR", "f", &[("gid", 'g'), ("root", 'R'), ("force", 'f')])?;
+    let p = accargs::parse(
+        args,
+        "gR",
+        "f",
+        &[("gid", 'g'), ("root", 'R'), ("force", 'f')],
+    )?;
     let name = one_name(&p)?;
     let gid = match p.value('g') {
         Some(g) => Some(parse_u32("gid", g)?),

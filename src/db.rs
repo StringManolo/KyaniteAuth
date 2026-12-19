@@ -333,7 +333,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kyauth-db-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("passwd"), PASSWD).unwrap();
-        fs::write(dir.join("group"), "alice:x:1000:\nwheel:x:10:alice\nusers:x:100:bob\n").unwrap();
+        fs::write(
+            dir.join("group"),
+            "alice:x:1000:\nwheel:x:10:alice\nusers:x:100:bob\n",
+        )
+        .unwrap();
         fs::write(dir.join("shadow"), "alice:$6$s$h:19000:0:99999:7:::\n").unwrap();
         fs::write(dir.join("shells"), "# shells\n/bin/brush\n").unwrap();
         let db = Db::in_dir(&dir);

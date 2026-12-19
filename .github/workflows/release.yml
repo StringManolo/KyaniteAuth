@@ -64,7 +64,7 @@ jobs:
       - name: Verify the binaries are static
         run: |
           set -euo pipefail
-          for b in su login; do
+          for b in su login sudo visudo passwd kyanite-account kyanite-firstrun; do
             f="target/${{ matrix.rust_target }}/release/$b"
             test -x "$f"
             if readelf -d "$f" 2>/dev/null | grep -q NEEDED; then
@@ -86,14 +86,29 @@ jobs:
           {
             printf '4755 %s usr/bin/su\n'    "$(sha256sum "$BIN/su"    | cut -d' ' -f1)"
             printf '0755 %s usr/bin/login\n' "$(sha256sum "$BIN/login" | cut -d' ' -f1)"
+            printf '4755 %s usr/bin/sudo\n'  "$(sha256sum "$BIN/sudo"  | cut -d' ' -f1)"
+            printf '0755 %s usr/bin/visudo\n' "$(sha256sum "$BIN/visudo" | cut -d' ' -f1)"
+            printf '4755 %s usr/bin/passwd\n' "$(sha256sum "$BIN/passwd" | cut -d' ' -f1)"
+            printf '0755 %s usr/bin/kyanite-account\n'  "$(sha256sum "$BIN/kyanite-account"  | cut -d' ' -f1)"
+            printf '0755 %s usr/bin/kyanite-firstrun\n' "$(sha256sum "$BIN/kyanite-firstrun" | cut -d' ' -f1)"
           } > MANIFEST
 
           sudo rm -rf "$STAGE"
           sudo install -d -m 0755 -o root -g root "$STAGE/usr/bin" "$STAGE/usr/share/doc/kyanite-auth"
-          # su is the only setuid binary. login runs as root from init and is NOT setuid.
+          # su, sudo and passwd are the only setuid binaries. Everything else runs as root and is NOT setuid.
           sudo install -m 4755 -o root -g root "$BIN/su"    "$STAGE/usr/bin/su"
           sudo install -m 0755 -o root -g root "$BIN/login" "$STAGE/usr/bin/login"
-          sudo install -m 0644 -o root -g root LICENSE README.md SECURITY.md MANIFEST "$STAGE/usr/share/doc/kyanite-auth/"
+          sudo install -m 4755 -o root -g root "$BIN/sudo"  "$STAGE/usr/bin/sudo"
+          sudo install -m 0755 -o root -g root "$BIN/visudo" "$STAGE/usr/bin/visudo"
+          sudo install -m 4755 -o root -g root "$BIN/passwd" "$STAGE/usr/bin/passwd"
+          sudo install -m 0755 -o root -g root "$BIN/kyanite-account"  "$STAGE/usr/bin/kyanite-account"
+          sudo install -m 0755 -o root -g root "$BIN/kyanite-firstrun" "$STAGE/usr/bin/kyanite-firstrun"
+          # the account tools are one binary; the usual names are symlinks in /usr/sbin
+          sudo install -d -m 0755 -o root -g root "$STAGE/usr/sbin"
+          for t in useradd usermod userdel groupadd groupdel chpasswd; do
+            sudo ln -s ../bin/kyanite-account "$STAGE/usr/sbin/$t"
+          done
+          sudo install -m 0644 -o root -g root LICENSE README.md SECURITY.md MANIFEST examples/sudoers "$STAGE/usr/share/doc/kyanite-auth/"
 
           sudo tar --numeric-owner --owner=0 --group=0 --sort=name -czf "$ARCHIVE" -C "$STAGE" .
           sudo chown "$(id -u):$(id -g)" "$ARCHIVE"

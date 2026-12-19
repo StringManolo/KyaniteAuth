@@ -100,7 +100,8 @@ pub fn ensure_std_fds() {
         let r = unsafe { libc::fcntl(fd, libc::F_GETFD) };
         if r == -1 && std::io::Error::last_os_error().raw_os_error() == Some(libc::EBADF) {
             // SAFETY: the path is a valid NUL-terminated string.
-            let nfd = unsafe { libc::open(b"/dev/null\0".as_ptr() as *const libc::c_char, libc::O_RDWR) };
+            let nfd =
+                unsafe { libc::open(b"/dev/null\0".as_ptr() as *const libc::c_char, libc::O_RDWR) };
             if nfd != fd {
                 // Cannot restore a sane state: stop immediately.
                 // SAFETY: _exit never returns and touches no Rust state.

@@ -43,7 +43,13 @@ fn write_fd(fd: RawFd, data: &[u8]) {
     let mut off = 0;
     while off < data.len() {
         // SAFETY: the pointer/length pair describes the live slice `data[off..]`.
-        let n = unsafe { libc::write(fd, data[off..].as_ptr() as *const libc::c_void, data.len() - off) };
+        let n = unsafe {
+            libc::write(
+                fd,
+                data[off..].as_ptr() as *const libc::c_void,
+                data.len() - off,
+            )
+        };
         if n < 0 {
             if io::Error::last_os_error().kind() == io::ErrorKind::Interrupted {
                 continue;

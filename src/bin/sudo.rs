@@ -74,7 +74,9 @@ fn ensure_password(ctx: &Ctx) -> Result<(), i32> {
                         Level::Warning,
                         &format!("{} : DENIED on {}: {}", ctx.invoking.name, ctx.tty, e),
                     );
-                    say(&format!("sudo: {e}; ask an administrator to fix the account"));
+                    say(&format!(
+                        "sudo: {e}; ask an administrator to fix the account"
+                    ));
                     return Err(1);
                 }
                 if let Some(k) = ctx.key {
@@ -86,7 +88,10 @@ fn ensure_password(ctx: &Ctx) -> Result<(), i32> {
                 log::event(
                     IDENT,
                     Level::Warning,
-                    &format!("{} : FAILED authentication on {} ({})", ctx.invoking.name, ctx.tty, e),
+                    &format!(
+                        "{} : FAILED authentication on {} ({})",
+                        ctx.invoking.name, ctx.tty, e
+                    ),
                 );
                 auth::failure_delay();
                 if attempt < MAX_TRIES {
@@ -98,18 +103,27 @@ fn ensure_password(ctx: &Ctx) -> Result<(), i32> {
     log::event(
         IDENT,
         Level::Warning,
-        &format!("{} : {} incorrect password attempts", ctx.invoking.name, MAX_TRIES),
+        &format!(
+            "{} : {} incorrect password attempts",
+            ctx.invoking.name, MAX_TRIES
+        ),
     );
     say(&format!("sudo: {MAX_TRIES} incorrect password attempts"));
     Err(1)
 }
 
 fn not_in_sudoers(ctx: &Ctx) {
-    say(&format!("{} is not in the sudoers file.", ctx.invoking.name));
+    say(&format!(
+        "{} is not in the sudoers file.",
+        ctx.invoking.name
+    ));
     log::event(
         IDENT,
         Level::Warning,
-        &format!("{} : user NOT in sudoers ; TTY={}", ctx.invoking.name, ctx.tty),
+        &format!(
+            "{} : user NOT in sudoers ; TTY={}",
+            ctx.invoking.name, ctx.tty
+        ),
     );
 }
 
@@ -126,7 +140,10 @@ fn info_action(ctx: &Ctx, cfg: &Config, id: &Identity, host: &str, list: bool) -
         return 1;
     }
     if list {
-        out(&format!("User {} may run the following commands on {}:", ctx.invoking.name, host));
+        out(&format!(
+            "User {} may run the following commands on {}:",
+            ctx.invoking.name, host
+        ));
         for line in cfg.list(id, host) {
             out(&format!("    {line}"));
         }
@@ -195,7 +212,10 @@ fn run(caller_env: &env::EnvVars) -> i32 {
     let target = match db.user_by_name(&target_name) {
         Ok(Some(u)) => u,
         Ok(None) => {
-            say(&format!("sudo: unknown user {}", log::sanitize(&target_name)));
+            say(&format!(
+                "sudo: unknown user {}",
+                log::sanitize(&target_name)
+            ));
             return 1;
         }
         Err(e) => {
@@ -211,7 +231,10 @@ fn run(caller_env: &env::EnvVars) -> i32 {
             log::event(
                 IDENT,
                 Level::Warning,
-                &format!("{} : refusing to run, sudoers problem: {}", invoking.name, e),
+                &format!(
+                    "{} : refusing to run, sudoers problem: {}",
+                    invoking.name, e
+                ),
             );
             return 1;
         }
@@ -260,7 +283,11 @@ fn run(caller_env: &env::EnvVars) -> i32 {
         let mut rule_args: Vec<String> = Vec::new();
         if !opts.command.is_empty() {
             rule_args.push("-c".to_string());
-            let escaped: Vec<String> = opts.command.iter().map(|a| sudoargs::shell_escape(a)).collect();
+            let escaped: Vec<String> = opts
+                .command
+                .iter()
+                .map(|a| sudoargs::shell_escape(a))
+                .collect();
             rule_args.push(escaped.join(" "));
         }
         let mut exec_args: Vec<String> = Vec::new();
@@ -297,7 +324,9 @@ fn run(caller_env: &env::EnvVars) -> i32 {
         }
     }
 
-    let cmdline = format!("{} {}", match_path, rule_args.join(" ")).trim_end().to_string();
+    let cmdline = format!("{} {}", match_path, rule_args.join(" "))
+        .trim_end()
+        .to_string();
     if decision.is_none() {
         if !cfg.has_any_rule(&id, &host) {
             not_in_sudoers(&ctx);
@@ -323,7 +352,10 @@ fn run(caller_env: &env::EnvVars) -> i32 {
     let resolved = match resolved {
         Some(p) => p,
         None => {
-            say(&format!("sudo: {}: command not found", log::sanitize(&word)));
+            say(&format!(
+                "sudo: {}: command not found",
+                log::sanitize(&word)
+            ));
             return 1;
         }
     };
@@ -381,7 +413,11 @@ fn run(caller_env: &env::EnvVars) -> i32 {
         let _ = std::env::set_current_dir("/");
     }
     let err = cmd.exec();
-    say(&format!("sudo: cannot execute {}: {}", log::sanitize(&resolved), err));
+    say(&format!(
+        "sudo: cannot execute {}: {}",
+        log::sanitize(&resolved),
+        err
+    ));
     if err.kind() == std::io::ErrorKind::NotFound {
         127
     } else {

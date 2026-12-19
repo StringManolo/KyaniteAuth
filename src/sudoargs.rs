@@ -53,15 +53,19 @@ pub fn parse(args: &[String]) -> Result<SudoOptions, String> {
                             i += 1;
                             match args.get(i) {
                                 Some(v) => v.clone(),
-                                None => return Err("option '--user' requires an argument".to_string()),
+                                None => {
+                                    return Err("option '--user' requires an argument".to_string())
+                                }
                             }
                         }
                     };
                     o.user = Some(val);
                 }
-                "preserve-env" | "edit" | "stdin" | "group" | "background" | "askpass" | "prompt" | "chdir"
-                | "chroot" | "close-from" | "host" | "other-user" | "role" | "type" | "login-class"
-                | "command-timeout" | "remove-timestamp" => return Err(unsupported(&format!("--{name}"))),
+                "preserve-env" | "edit" | "stdin" | "group" | "background" | "askpass"
+                | "prompt" | "chdir" | "chroot" | "close-from" | "host" | "other-user" | "role"
+                | "type" | "login-class" | "command-timeout" | "remove-timestamp" => {
+                    return Err(unsupported(&format!("--{name}")))
+                }
                 _ => return Err(format!("unrecognized option '--{name}'")),
             }
             i += 1;
@@ -88,14 +92,16 @@ pub fn parse(args: &[String]) -> Result<SudoOptions, String> {
                             i += 1;
                             match args.get(i) {
                                 Some(v) => v.clone(),
-                                None => return Err("option requires an argument -- 'u'".to_string()),
+                                None => {
+                                    return Err("option requires an argument -- 'u'".to_string())
+                                }
                             }
                         };
                         o.user = Some(val);
                         break;
                     }
-                    'E' | 'S' | 'e' | 'g' | 'b' | 'A' | 'B' | 'C' | 'D' | 'p' | 'P' | 'r' | 't' | 'T' | 'U'
-                    | 'R' | 'a' | 'K' => return Err(unsupported(&format!("-{ch}"))),
+                    'E' | 'S' | 'e' | 'g' | 'b' | 'A' | 'B' | 'C' | 'D' | 'p' | 'P' | 'r' | 't'
+                    | 'T' | 'U' | 'R' | 'a' | 'K' => return Err(unsupported(&format!("-{ch}"))),
                     other => return Err(format!("invalid option -- '{other}'")),
                 }
             }
@@ -158,10 +164,19 @@ mod tests {
 
     #[test]
     fn user_option_forms() {
-        assert_eq!(p(&["-u", "bob", "id"]).unwrap().user.as_deref(), Some("bob"));
+        assert_eq!(
+            p(&["-u", "bob", "id"]).unwrap().user.as_deref(),
+            Some("bob")
+        );
         assert_eq!(p(&["-ubob", "id"]).unwrap().user.as_deref(), Some("bob"));
-        assert_eq!(p(&["--user=bob", "id"]).unwrap().user.as_deref(), Some("bob"));
-        assert_eq!(p(&["--user", "bob", "id"]).unwrap().user.as_deref(), Some("bob"));
+        assert_eq!(
+            p(&["--user=bob", "id"]).unwrap().user.as_deref(),
+            Some("bob")
+        );
+        assert_eq!(
+            p(&["--user", "bob", "id"]).unwrap().user.as_deref(),
+            Some("bob")
+        );
     }
 
     #[test]
@@ -193,7 +208,15 @@ mod tests {
 
     #[test]
     fn unsupported_options_are_rejected() {
-        for o in ["-E", "-S", "-e", "-g", "--preserve-env", "--edit", "--group=x"] {
+        for o in [
+            "-E",
+            "-S",
+            "-e",
+            "-g",
+            "--preserve-env",
+            "--edit",
+            "--group=x",
+        ] {
             assert!(p(&[o, "id"]).is_err(), "{o}");
         }
         assert!(p(&["--bogus", "id"]).is_err());

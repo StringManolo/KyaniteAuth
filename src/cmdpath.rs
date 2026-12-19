@@ -26,7 +26,11 @@ pub fn resolve(cmd: &str, search_path: &str, cwd: &Path) -> Option<String> {
         } else {
             cwd.join(cmd).to_string_lossy().into_owned()
         };
-        return if is_executable_file(&cand) { Some(cand) } else { None };
+        return if is_executable_file(&cand) {
+            Some(cand)
+        } else {
+            None
+        };
     }
     for dir in search_path.split(':') {
         if !dir.starts_with('/') {
@@ -63,9 +67,15 @@ mod tests {
         assert!(resolve("missing", &sp, Path::new("/")).is_none());
         assert!(resolve("", &sp, Path::new("/")).is_none());
         // slash in the word: not searched
-        assert_eq!(resolve(exe.to_str().unwrap(), "", Path::new("/")).unwrap(), exe.to_string_lossy());
+        assert_eq!(
+            resolve(exe.to_str().unwrap(), "", Path::new("/")).unwrap(),
+            exe.to_string_lossy()
+        );
         // relative path with slash joins the working directory
-        assert_eq!(resolve("./tool", "", &dir).unwrap(), dir.join("./tool").to_string_lossy());
+        assert_eq!(
+            resolve("./tool", "", &dir).unwrap(),
+            dir.join("./tool").to_string_lossy()
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 }

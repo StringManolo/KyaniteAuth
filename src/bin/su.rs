@@ -98,7 +98,10 @@ fn run(caller_env: &env::EnvVars) -> i32 {
     let target: User = match db.user_by_name(&opts.user) {
         Ok(Some(u)) => u,
         Ok(None) => {
-            say(&format!("su: user {} does not exist", log::sanitize(&opts.user)));
+            say(&format!(
+                "su: user {} does not exist",
+                log::sanitize(&opts.user)
+            ));
             return 1;
         }
         Err(e) => {
@@ -123,7 +126,10 @@ fn run(caller_env: &env::EnvVars) -> i32 {
         log::event(
             IDENT,
             Level::Warning,
-            &format!("DENIED su to {} by {}: restricted shell", target.name, caller_name),
+            &format!(
+                "DENIED su to {} by {}: restricted shell",
+                target.name, caller_name
+            ),
         );
         say("su: this account is not available");
         return 1;
@@ -149,7 +155,10 @@ fn run(caller_env: &env::EnvVars) -> i32 {
                     log::event(
                         IDENT,
                         Level::Warning,
-                        &format!("FAILED su for {} by {} on {} ({})", target.name, caller_name, tty, e),
+                        &format!(
+                            "FAILED su for {} by {} on {} ({})",
+                            target.name, caller_name, tty, e
+                        ),
                     );
                     auth::failure_delay();
                     if attempt < MAX_TRIES {
@@ -196,7 +205,11 @@ fn run(caller_env: &env::EnvVars) -> i32 {
     };
 
     let base = shell.rsplit('/').next().unwrap_or("sh").to_string();
-    let argv0 = if opts.login { format!("-{base}") } else { base.clone() };
+    let argv0 = if opts.login {
+        format!("-{base}")
+    } else {
+        base.clone()
+    };
     let mut cmd = Command::new(&shell);
     cmd.arg0(&argv0);
     if let Some(c) = &opts.command {

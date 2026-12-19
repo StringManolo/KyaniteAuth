@@ -33,7 +33,12 @@ fn run() -> i32 {
         &args,
         "",
         "luhV",
-        &[("lock", 'l'), ("unlock", 'u'), ("help", 'h'), ("version", 'V')],
+        &[
+            ("lock", 'l'),
+            ("unlock", 'u'),
+            ("help", 'h'),
+            ("version", 'V'),
+        ],
     ) {
         Ok(p) => p,
         Err(e) => {
@@ -73,7 +78,11 @@ fn run() -> i32 {
             return 1;
         }
     };
-    let target_name = parsed.args.first().cloned().unwrap_or_else(|| invoking.name.clone());
+    let target_name = parsed
+        .args
+        .first()
+        .cloned()
+        .unwrap_or_else(|| invoking.name.clone());
     if target_name != invoking.name && ruid != 0 {
         say(&format!(
             "passwd: you may not change the password of {}",
@@ -84,7 +93,10 @@ fn run() -> i32 {
     let target = match db.user_by_name(&target_name) {
         Ok(Some(u)) => u,
         Ok(None) => {
-            say(&format!("passwd: user {} does not exist", log::sanitize(&target_name)));
+            say(&format!(
+                "passwd: user {} does not exist",
+                log::sanitize(&target_name)
+            ));
             return 1;
         }
         Err(e) => {
@@ -104,7 +116,15 @@ fn run() -> i32 {
                 log::event(
                     IDENT,
                     Level::Info,
-                    &format!("{} account {}", if parsed.has('l') { "locked" } else { "unlocked" }, target.name),
+                    &format!(
+                        "{} account {}",
+                        if parsed.has('l') {
+                            "locked"
+                        } else {
+                            "unlocked"
+                        },
+                        target.name
+                    ),
                 );
                 0
             }

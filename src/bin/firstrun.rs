@@ -43,7 +43,9 @@ fn run() -> i32 {
         };
         if n.is_empty() && autologin {
             // Root-only use, the way Kyanite worked before users existed.
-            return match write_state(AUTOLOGIN_FILE, "root\n").and_then(|_| write_state(NO_FIRSTRUN_FILE, "")) {
+            return match write_state(AUTOLOGIN_FILE, "root\n")
+                .and_then(|_| write_state(NO_FIRSTRUN_FILE, ""))
+            {
                 Ok(()) => {
                     say("Continuing as root.");
                     0
@@ -113,6 +115,8 @@ fn run() -> i32 {
         }
     }
     say("");
-    say(&format!("User '{name}' created. Use 'sudo' for administration."));
+    say(&format!(
+        "User '{name}' created. Use 'sudo' for administration."
+    ));
     0
 }

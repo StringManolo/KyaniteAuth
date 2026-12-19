@@ -75,7 +75,9 @@ fn authenticate_user(db: &Db, name: &str, forced: bool) -> Result<User, String> 
 
     let pw = match term::read_password("Password: ", PROMPT_TIMEOUT_SECS) {
         Ok(p) => p,
-        Err(e) if e.kind() == io::ErrorKind::TimedOut || e.kind() == io::ErrorKind::UnexpectedEof => {
+        Err(e)
+            if e.kind() == io::ErrorKind::TimedOut || e.kind() == io::ErrorKind::UnexpectedEof =>
+        {
             return Err("no password given".to_string());
         }
         Err(e) => return Err(format!("cannot read the password: {e}")),
@@ -195,7 +197,11 @@ fn run(caller_env: &env::EnvVars) -> i32 {
         }
     };
 
-    log::event(IDENT, Level::Info, &format!("LOGIN {} on {}", user.name, tty));
+    log::event(
+        IDENT,
+        Level::Info,
+        &format!("LOGIN {} on {}", user.name, tty),
+    );
 
     let tty_gid = match db.group_by_name("tty") {
         Ok(Some(g)) => g.gid,
@@ -222,7 +228,10 @@ fn run(caller_env: &env::EnvVars) -> i32 {
         return 1;
     }
     if std::env::set_current_dir(&user.home).is_err() {
-        say(&format!("login: no directory {}, logging in with HOME=/", log::sanitize(&user.home)));
+        say(&format!(
+            "login: no directory {}, logging in with HOME=/",
+            log::sanitize(&user.home)
+        ));
         let _ = std::env::set_current_dir("/");
         cmd.env("HOME", "/");
     }
