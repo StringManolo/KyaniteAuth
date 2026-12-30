@@ -1,4 +1,4 @@
-//! kyanite-account: useradd, usermod, userdel, groupadd, groupdel and chpasswd in one
+//! kyanite-account: adduser, useradd, usermod, userdel, groupadd, groupdel and chpasswd in one
 //! binary (symlinks named after the tools, or `kyanite-account TOOL ...`). Not setuid:
 //! root only, and every tool takes `-R DIR` to work on a system mounted elsewhere.
 
@@ -45,6 +45,7 @@ fn run() -> i32 {
         return 1;
     }
     let result = match tool.as_str() {
+        "adduser" => adduser(&rest),
         "useradd" => useradd(&rest),
         "usermod" => usermod(&rest),
         "userdel" => userdel(&rest),
@@ -66,7 +67,7 @@ fn run() -> i32 {
 }
 
 fn usage() {
-    say("usage: kyanite-account useradd|usermod|userdel|groupadd|groupdel|chpasswd [options]");
+    say("usage: kyanite-account adduser|useradd|usermod|userdel|groupadd|groupdel|chpasswd [options]");
     say("       (or call the tools by their own names, e.g. through the symlinks in /usr/sbin)");
 }
 
@@ -92,6 +93,106 @@ fn split_list(s: &str) -> Vec<String> {
 fn parse_u32(what: &str, s: &str) -> Result<u32, String> {
     s.parse::<u32>()
         .map_err(|_| format!("invalid {what} '{s}'"))
+}
+
+/// The subset of Debian's adduser that people and install guides actually type:
+/// `adduser NAME`, `adduser NAME GROUP` and `adduser --system [--group] NAME`.
+/// Anything else is rejected instead of being silently ignored.
+fn adduser(args: &[String]) -> Result<(), String> {
+    let p = accargs::parse(
+        args,
+        "dsucg",
+        "DLSGMq",
+        &[
+            ("home", 'd'),
+            ("shell", 's'),
+            ("uid", 'u'),
+            ("gecos", 'c'),
+            ("comment", 'c'),
+            ("ingroup", 'g'),
+            ("disabled-password", 'D'),
+            ("disabled-login", 'L'),
+            ("system", 'S'),
+            ("group", 'G'),
+            ("no-create-home", 'M'),
+            ("quiet", 'q'),
+        ],
+    )?;
+    let paths = Paths::new(Path::new("/"));
+    let system = p.has('S');
+    let name = match p.args.as_slice() {
+        [n] => n.clone(),
+        [user, group] if p.opts.iter().all(|(k, _)| *k == 'q') => {
+            if !accounts::user_exists(&paths, user) {
+                return Err(format!("user '{user}' does not exist"));
+            }
+            return accounts::set_supplementary(&paths, user, std::slice::from_ref(group), true);
+        }
+        [] => return Err("a name is required".to_string()),
+        _ => return Err("too many arguments".to_string()),
+    };
+    if p.has('G') && !system {
+        return accounts::add_group(&paths, &name, None).map(|_| ());
+    }
+    // install scripts run "adduser --system" again on every upgrade
+    if system && accounts::user_exists(&paths, &name) {
+        return Ok(());
+    }
+
+    let mut uid = match p.value('u') {
+        Some(u) => Some(parse_u32("uid", u)?),
+        None => None,
+    };
+    let mut group = p.value('g').map(String::from);
+    if system {
+        let id = match uid {
+            Some(u) => u,
+            None => accounts::free_system_id(&paths)?,
+        };
+        uid = Some(id);
+        if group.is_none() {
+            group = Some(if p.has('G') {
+                accounts::ensure_group(&paths, &name, Some(id))?.to_string()
+            } else {
+                "65534".to_string() // nogroup
+            });
+        }
+    }
+    let nu = NewUser {
+        name: name.clone(),
+        uid,
+        group,
+        groups: Vec::new(),
+        comment: p.value('c').unwrap_or("").to_string(),
+        home: p
+            .value('d')
+            .map(String::from)
+            .or_else(|| system.then(|| "/nonexistent".to_string())),
+        shell: p
+            .value('s')
+            .map(String::from)
+            .or_else(|| (system || p.has('L')).then(|| "/bin/false".to_string())),
+        hash: None,
+        no_user_group: false,
+    };
+    let created = accounts::add_user(&paths, &nu)?;
+    // a system user gets a home only when one was asked for
+    if !p.has('M') && (!system || p.value('d').is_some()) {
+        accounts::create_home(&paths, &created.home, created.uid, created.gid)?;
+    }
+    if system || p.has('D') || p.has('L') {
+        return Ok(());
+    }
+    let status = std::process::Command::new("/usr/bin/passwd")
+        .arg(&name)
+        .status()
+        .map_err(|e| format!("user created, but passwd could not run: {e}"))?;
+    if !status.success() {
+        return Err(format!(
+            "user created without a password; run 'passwd {name}'"
+        ));
+    }
+    Ok(())
 }
 
 fn useradd(args: &[String]) -> Result<(), String> {

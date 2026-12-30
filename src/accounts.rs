@@ -281,6 +281,22 @@ fn first_free(used: &[u32], from: u32) -> Option<u32> {
     (from..=UID_MAX).find(|n| !used.contains(n))
 }
 
+/// First free id in the system range (100-999), free both as a uid and as a gid.
+pub fn free_system_id(p: &Paths) -> Result<u32, String> {
+    let lines = |path| -> Vec<String> {
+        fs::read_to_string(path)
+            .unwrap_or_default()
+            .lines()
+            .map(String::from)
+            .collect()
+    };
+    let uids = used_ids(&lines(&p.passwd), 2);
+    let gids = used_ids(&lines(&p.group), 2);
+    (100..UID_MIN)
+        .find(|n| !uids.contains(n) && !gids.contains(n))
+        .ok_or_else(|| "no free system id left".to_string())
+}
+
 pub fn add_user(p: &Paths, nu: &NewUser) -> Result<Created, String> {
     if !valid_account_name(&nu.name) {
         return Err(format!("invalid user name '{}'", nu.name));

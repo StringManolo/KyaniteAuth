@@ -19,7 +19,7 @@ Minimal, auditable `login`, `su`, `sudo`, `visudo`, `passwd` and the account too
 | `sudo` | 0.2 | setuid root (`4755`) |
 | `visudo` | 0.2 | `0755`, run by root |
 | `passwd` | 0.3 | setuid root (`4755`) |
-| `kyanite-account` (`useradd`, `usermod`, `userdel`, `groupadd`, `groupdel`, `chpasswd`) | 0.3 | `0755`, root only; the names are symlinks in `/usr/sbin` |
+| `kyanite-account` (`adduser`, `useradd`, `usermod`, `userdel`, `groupadd`, `groupdel`, `chpasswd`) | 0.3 | `0755`, root only; the names are symlinks in `/usr/sbin` |
 | `kyanite-firstrun` | 0.3 | `0755`, started by init when there is no regular user yet |
 
 > This code has **not been audited**. Read `SECURITY.md`, run the tests, and try the setuid and login

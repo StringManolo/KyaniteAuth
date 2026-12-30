@@ -105,7 +105,7 @@ jobs:
           sudo install -m 0755 -o root -g root "$BIN/kyanite-firstrun" "$STAGE/usr/bin/kyanite-firstrun"
           # the account tools are one binary; the usual names are symlinks in /usr/sbin
           sudo install -d -m 0755 -o root -g root "$STAGE/usr/sbin"
-          for t in useradd usermod userdel groupadd groupdel chpasswd; do
+          for t in adduser useradd usermod userdel groupadd groupdel chpasswd; do
             sudo ln -s ../bin/kyanite-account "$STAGE/usr/sbin/$t"
           done
           sudo install -m 0644 -o root -g root LICENSE README.md SECURITY.md MANIFEST examples/sudoers "$STAGE/usr/share/doc/kyanite-auth/"
